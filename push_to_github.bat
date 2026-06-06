@@ -40,9 +40,9 @@ echo Files staged successfully.
 
 :: Prompt for commit message
 echo.
-set /p commit_msg="Enter commit message [Default: Initial commit of Flipkart Hackathon solution]: "
+set /p commit_msg="Enter commit message [Default: Flipkart Hackathon Latest solution 70s]: "
 if "%commit_msg%"=="" (
-    set commit_msg=Initial commit of Flipkart Hackathon solution
+    set commit_msg=Flipkart Hackathon Latest solution 70s
 )
 
 :: Commit
@@ -79,10 +79,45 @@ echo.
 echo [4/4] Pushing to GitHub...
 git branch -M main
 git push -u origin main
-if errorlevel 1 (
+if %errorlevel% neq 0 (
     echo.
-    echo [ERROR] Push failed. 
-    echo Please ensure you have created the repository on GitHub and have correct permissions/credentials.
+    echo [WARNING] Standard push failed. This usually happens if the GitHub repository already contains files (like a README or license) that aren't on your local machine.
+    echo.
+    echo Choose an option to resolve this:
+    echo [1] Force Push (Overwrite everything on GitHub with your local files)
+    echo [2] Pull and Merge (Download remote files and merge them with local files)
+    echo [3] Exit
+    echo.
+    set /p choice="Enter option (1, 2, or 3): "
+    
+    if "!choice!"=="1" (
+        echo.
+        echo Force pushing to GitHub...
+        git push -u origin main --force
+        if errorlevel 1 (
+            echo [ERROR] Force push failed. Please check your permissions.
+        ) else (
+            echo [SUCCESS] Force push completed successfully!
+        )
+    ) else if "!choice!"=="2" (
+        echo.
+        echo Pulling remote changes...
+        git pull origin main --allow-unrelated-histories --no-edit
+        if errorlevel 1 (
+            echo [ERROR] Pull failed. Please resolve conflicts manually.
+        ) else (
+            echo.
+            echo Pushing merged changes to GitHub...
+            git push -u origin main
+            if errorlevel 1 (
+                echo [ERROR] Push after merge failed.
+            ) else (
+                echo [SUCCESS] Merged and pushed successfully!
+            )
+        )
+    ) else (
+        echo Exiting...
+    )
 ) else (
     echo.
     echo [SUCCESS] Repository successfully pushed to GitHub!
