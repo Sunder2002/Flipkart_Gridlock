@@ -1,0 +1,48 @@
+================================================================================
+FLIPKART GRIDLOCK HACKATHON — TRAFFIC DEMAND PREDICTION
+Approach Document
+================================================================================
+
+PROBLEM:
+  Predict traffic demand at urban grid locations given geospatial, temporal,
+  road infrastructure, and weather attributes.
+  Evaluation: score = max(0, 100 * R2_score(actual, predicted))
+
+SOLUTION ARCHITECTURE:
+  Two-stage pseudo-labelled ensemble: LightGBM + XGBoost + CatBoost
+
+FEATURE ENGINEERING (feature_engineering.py):
+  1. Geohash Decoding: lat/lon via pygeohash + Haversine distance to city centre
+  2. Temporal Lags: lag_1_day, lag_7_day (leak-free, train-only)
+  3. Rolling Stats: 7-day mean/std per geohash x timeslot
+  4. Spatial Smoothing: 3x3 geohash neighbour grid aggregations
+  5. Hierarchical Stats: gh3/gh4/gh5 prefix x hour demand statistics
+  6. Latent Embeddings: TruncatedSVD (5 components) on geohash demand profiles
+  7. Interaction Features: RoadType x Weather, Lanes x RushHour, Temp x Weather
+
+TRAINING PIPELINE (train_pipeline.py):
+  1. Models: LightGBM + XGBoost + CatBoost (3-model ensemble)
+  2. Target Transform: log1p / expm1 (stable, invertible)
+  3. CV Strategy: 5-fold TimeSeriesSplit
+  4. Target Encoding: Smoothed mean TE on 4 group specs, per-fold (no leakage)
+  5. Adversarial Validation: Diagnostic covariate shift detection (no pruning)
+  6. Test-Time Augmentation: +/-1C temperature perturbations, averaged
+  7. Ensemble Weights: Nelder-Mead optimization maximizing R2 on OOF
+  8. Pseudo-Labelling: Bottom-30% variance test predictions augment Stage 2
+  9. Post-processing: Clamp negative predictions to zero
+
+TOOLS & LIBRARIES:
+  Python 3.14, pandas, numpy, scikit-learn, LightGBM, XGBoost, CatBoost,
+  scipy, pygeohash
+
+FILES:
+  feature_engineering.py  — Spatiotemporal feature builder
+  train_pipeline.py       — Two-stage ensemble trainer
+  cleanup.py              — Workspace sterilization
+  run.bat                 — End-to-end execution script
+  requirements.txt        — Pinned dependencies
+  solution_notebook.ipynb — Solution notebook with approach & code
+
+RESULTS:
+  Stage 1 OOF R2: ~0.895 (89.5%)
+  Leaderboard Score: 88.47
